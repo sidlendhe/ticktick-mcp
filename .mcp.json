@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ticktick": {
+      "command": "python3",
+      "args": ["ticktick_mcp_server.py"]
+    }
+  }
+}
