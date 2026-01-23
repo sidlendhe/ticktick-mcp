@@ -23,5 +23,5 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/yourusername/ticktick-md-mcp"
-Issues = "https://github.com/yourusername/ticktick-md-mcp/issues"
+Repository = "https://github.com/nagatushar/ticktick-md-mcp"
+Issues = "https://github.com/nagatushar/ticktick-md-mcp/issues"
