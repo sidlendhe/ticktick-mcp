@@ -249,7 +249,8 @@ async def create_task(
     title: str,
     project_name: str = None,
     content: str = None,
-    tags: list[str] = None
+    tags: list[str] = None,
+    due_date: str = None
 ) -> str:
     """Create a single task in TickTick.
 
@@ -258,6 +259,7 @@ async def create_task(
         project_name: Project to add task to (defaults to Inbox)
         content: Optional task description/content
         tags: Optional list of tags to add to the task
+        due_date: Optional due date in format YYYY-MM-DD (e.g., "2026-01-28") or ISO format
 
     Returns:
         Confirmation message with created task details.
@@ -273,12 +275,22 @@ async def create_task(
             if not project_id:
                 return f"Error: Project '{project_name}' not found."
 
+        # Format due_date to ISO format if provided as simple date
+        formatted_due_date = None
+        if due_date:
+            if 'T' not in due_date:
+                # Simple date format YYYY-MM-DD, convert to ISO with end of day (Brisbane AEST UTC+10)
+                formatted_due_date = f"{due_date}T23:59:59.000+1000"
+            else:
+                formatted_due_date = due_date
+
         # Create the task
         result = api.create_task(
             title=title,
             content=content,
             project_id=project_id,
-            tags=tags
+            tags=tags,
+            due_date=formatted_due_date
         )
 
         if not result:
@@ -288,6 +300,8 @@ async def create_task(
         task_info += f"  Title: {title}\n"
         if project_name:
             task_info += f"  Project: {project_name}\n"
+        if due_date:
+            task_info += f"  Due: {due_date}\n"
         if tags:
             task_info += f"  Tags: {', '.join(tags)}\n"
         if content:
@@ -296,6 +310,110 @@ async def create_task(
         return task_info
     except Exception as e:
         return f"Error creating task: {str(e)}"
+
+
+@mcp.tool()
+async def list_tasks(project_name: str) -> str:
+    """List all tasks in a specific project.
+
+    Args:
+        project_name: Name of the TickTick project to list tasks from
+
+    Returns:
+        Formatted list of tasks with their IDs, titles, and due dates.
+    """
+    try:
+        api = get_api_client()
+        projects = api.get_projects()
+
+        # Find the project by name
+        project_id = None
+        for project in projects:
+            if project['name'].lower() == project_name.lower():
+                project_id = project['id']
+                break
+
+        if not project_id:
+            return f"Project '{project_name}' not found."
+
+        # Get project data which includes tasks
+        project_data = api.get_projects_data(project_id)
+        if not project_data:
+            return f"Could not retrieve tasks for project '{project_name}'."
+
+        tasks = project_data.get('tasks', [])
+        if not tasks:
+            return f"No tasks found in project '{project_name}'."
+
+        result = f"Tasks in '{project_name}':\n" + "="*60 + "\n"
+        for task in tasks:
+            due = task.get('dueDate', 'No due date')
+            if due and due != 'No due date':
+                due = due[:10]  # Just show YYYY-MM-DD
+            result += f"• {task['title']}\n"
+            result += f"  ID: {task['id']}\n"
+            result += f"  Due: {due}\n"
+            result += f"  Project ID: {task.get('projectId', 'N/A')}\n\n"
+        result += "="*60
+
+        return result
+    except Exception as e:
+        return f"Error listing tasks: {str(e)}"
+
+
+@mcp.tool()
+async def update_task(
+    task_id: str,
+    project_id: str,
+    title: str = None,
+    due_date: str = None,
+    content: str = None
+) -> str:
+    """Update an existing task in TickTick.
+
+    Args:
+        task_id: ID of the task to update
+        project_id: ID of the project the task belongs to
+        title: Optional new title for the task
+        due_date: Optional due date in format YYYY-MM-DD (e.g., "2026-01-28") or ISO format
+        content: Optional new description/content
+
+    Returns:
+        Confirmation message with updated task details.
+    """
+    try:
+        api = get_api_client()
+
+        # Format due_date to ISO format if provided as simple date
+        formatted_due_date = None
+        if due_date:
+            if 'T' not in due_date:
+                # Brisbane AEST UTC+10
+                formatted_due_date = f"{due_date}T23:59:59.000+1000"
+            else:
+                formatted_due_date = due_date
+
+        result = api.update_task(
+            task_id=task_id,
+            project_id=project_id,
+            title=title,
+            content=content,
+            due_date=formatted_due_date
+        )
+
+        if not result:
+            return "Failed to update task. Check your credentials and task/project IDs."
+
+        task_info = f"✓ Task updated successfully!\n"
+        task_info += f"  Task ID: {task_id}\n"
+        if title:
+            task_info += f"  New Title: {title}\n"
+        if due_date:
+            task_info += f"  Due: {due_date}\n"
+
+        return task_info
+    except Exception as e:
+        return f"Error updating task: {str(e)}"
 
 
 def main():
